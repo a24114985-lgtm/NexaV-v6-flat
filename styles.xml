@@ -1,0 +1,8 @@
+<resources>
+  <style name="Nexa" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@android:color/black</item>
+    <item name="android:statusBarColor">#07080d</item>
+    <item name="android:navigationBarColor">#07080d</item>
+    <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+  </style>
+</resources>
