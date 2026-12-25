@@ -1,0 +1,101 @@
+name: Build APK
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write, pages: write, id-token: write }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Folders khud banao
+        run: |
+          mkdir -p web/assets android/app/src/main/java/com/nexav/app android/app/src/main/res/values android/app/src/main/res/drawable-nodpi
+          cp index.html style.css core.js live.js ui.js Code.gs web/
+          cp logo.png web/assets/logo.png
+          cp logo.png android/app/src/main/res/drawable-nodpi/ic_logo.png
+          cp styles.xml android/app/src/main/res/values/
+          cp AndroidManifest.xml android/app/src/main/
+          cp MainActivity.java CallService.java android/app/src/main/java/com/nexav/app/
+          # Maven Central 429 se bachne ke liye pehle Google ka mirror
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenCentral()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenCentral()
+              }
+          }
+          rootProject.name = 'NexaV'
+          include ':app'
+          EOF
+          cp root-build.gradle android/build.gradle
+          cp app-build.gradle android/app/build.gradle
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Signing key (agar secret mojood ho)
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/nexav.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/nexav.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+          fi
+      - run: gradle -p android assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk NexaV.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: NexaV-apk, path: NexaV.apk }
+      - name: Release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "v6.0.${{ github.run_number }}" NexaV.apk --title "Nexa V 6.0.${{ github.run_number }}" --notes "NexaV.apk download karke install karein"
+  web:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Folders khud banao
+        run: |
+          mkdir -p web/assets android/app/src/main/java/com/nexav/app android/app/src/main/res/values android/app/src/main/res/drawable-nodpi
+          cp index.html style.css core.js live.js ui.js Code.gs web/
+          cp logo.png web/assets/logo.png
+          cp logo.png android/app/src/main/res/drawable-nodpi/ic_logo.png
+          cp styles.xml android/app/src/main/res/values/
+          cp AndroidManifest.xml android/app/src/main/
+          cp MainActivity.java CallService.java android/app/src/main/java/com/nexav/app/
+          # Maven Central 429 se bachne ke liye pehle Google ka mirror
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenCentral()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenCentral()
+              }
+          }
+          rootProject.name = 'NexaV'
+          include ':app'
+          EOF
+          cp root-build.gradle android/build.gradle
+          cp app-build.gradle android/app/build.gradle
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
+      - id: d
+        uses: actions/deploy-pages@v4
